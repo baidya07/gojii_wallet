@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Budget Tracker</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Budget Tracker">
+<meta name="theme-color" content="#0f1115">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  html, body{ margin:0; padding:0; background:#0f1115; min-height:100vh; }
+  body{
+    display:flex; justify-content:center; align-items:flex-start;
+    padding-top:max(16px, env(safe-area-inset-top));
+    padding-bottom:max(16px, env(safe-area-inset-bottom));
+  }
+  :root{
+    --bg:#0f1115; --card:#171a21; --card2:#1e222b; --border:#2a2f3a;
+    --text:#f0f2f5; --sub:#9aa3b2; --accent:#4f8cff; --good:#3ecf8e; --bad:#ff5c6c; --warn:#ffb74d;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  #et-root{
+    background:var(--bg); color:var(--text); width:100%; max-width:420px; margin:0 auto;
+    border-radius:20px; overflow:hidden; user-select:none; position:relative;
+  }
+  #et-loading{padding:60px 20px; text-align:center; color:var(--sub);}
+  .et-hidden{display:none !important;}
+
+  .et-topbar{display:flex; justify-content:center; gap:6px; padding:14px 0 6px;}
+  .et-dot{width:7px; height:7px; border-radius:50%; background:var(--border); transition:.25s;}
+  .et-dot.active{background:var(--accent); width:20px; border-radius:4px;}
+
+  .et-carousel-wrap{overflow:hidden;}
+  .et-carousel{display:flex; width:500%; transition:transform .32s cubic-bezier(.22,.61,.36,1);}
+  .et-panel{width:20%; padding:14px 20px 26px; min-height:520px; max-height:74vh; overflow-y:auto;}
+
+  .et-label{font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--sub); margin-bottom:6px; font-weight:600;}
+  .et-hint{font-size:12px; color:var(--sub); margin-top:6px; line-height:1.4;}
+
+  .et-card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; margin-bottom:14px;}
+
+  .et-input{
+    width:100%; background:var(--card2); border:1px solid var(--border); color:var(--text);
+    font-size:22px; font-weight:700; padding:12px 14px; border-radius:12px; outline:none;
+  }
+  .et-input:focus{border-color:var(--accent);}
+  .et-input-prefix{position:relative;}
+  .et-input-prefix span{position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:22px; font-weight:700; color:var(--sub);}
+  .et-input-prefix input{padding-left:28px;}
+
+  .et-btn{
+    width:100%; background:var(--accent); color:#fff; border:none; border-radius:12px;
+    padding:13px; font-size:15px; font-weight:700; margin-top:10px; cursor:pointer;
+  }
+  .et-btn:active{opacity:.8;}
+
+  .et-center{text-align:center; padding:10px 0 4px;}
+  .et-balance-label{font-size:13px; color:var(--sub); font-weight:600; text-transform:uppercase; letter-spacing:.06em;}
+  .et-balance{font-size:46px; font-weight:800; margin:6px 0 2px; letter-spacing:-.5px;}
+  .et-balance-sub{font-size:13px; color:var(--sub);}
+
+  .et-bar-track{height:10px; background:var(--card2); border-radius:6px; overflow:hidden; margin:16px 0 6px;}
+  .et-bar-fill{height:100%; border-radius:6px; transition:width .3s;}
+  .et-bar-labels{display:flex; justify-content:space-between; font-size:12px; color:var(--sub);}
+
+  .et-stat-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;}
+  .et-stat-grid > .et-stat:last-child:nth-child(odd){grid-column:1 / -1;}
+  .et-stat{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; text-align:center;}
+  .et-stat-num{font-size:19px; font-weight:800;}
+  .et-stat-label{font-size:11px; color:var(--sub); margin-top:2px; text-transform:uppercase; letter-spacing:.04em;}
+
+  .et-date-nav{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+  .et-date-nav button{background:var(--card2); border:1px solid var(--border); color:var(--text); width:34px; height:34px; border-radius:10px; font-size:16px; cursor:pointer;}
+  .et-date-title{font-size:16px; font-weight:700;}
+
+  .et-log{margin-top:6px;}
+  .et-log-item{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border);}
+  .et-log-item:last-child{border-bottom:none;}
+  .et-log-amt{font-weight:700;}
+  .et-log-del{color:var(--bad); background:none; border:none; font-size:13px; cursor:pointer; padding:4px 8px;}
+  .et-empty{color:var(--sub); font-size:13px; text-align:center; padding:14px 0;}
+
+  .et-nav-hint{display:flex; justify-content:space-between; padding:0 20px 14px; font-size:10.5px; color:var(--sub);}
+
+  .et-toast{
+    position:absolute; bottom:14px; left:50%; transform:translateX(-50%);
+    background:var(--card2); border:1px solid var(--border); padding:8px 16px; border-radius:20px;
+    font-size:12px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:5;
+  }
+  .et-toast.show{opacity:1;}
+
+  .et-q-card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:12px;}
+  .et-q-card.active{border-color:var(--accent);}
+  .et-q-top{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;}
+  .et-q-name{font-weight:800; font-size:15px;}
+  .et-q-range{font-size:11px; color:var(--sub);}
+
+  .et-mini-row{display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;}
+  .et-mini{background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:6px; text-align:center;}
+  .et-mini-label{font-size:9.5px; color:var(--sub); text-transform:uppercase; letter-spacing:.03em; margin-bottom:3px;}
+  .et-mini-input{
+    width:100%; background:transparent; border:none; color:var(--text); font-size:13px; font-weight:700;
+    text-align:center; outline:none; padding:2px 0;
+  }
+  .et-mini-input.saved-pos{color:var(--good);}
+  .et-mini-input.saved-neg{color:var(--bad);}
+
+  .et-q-months{display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:10px;}
+  .et-q-month{background:var(--card2); border-radius:10px; padding:7px; text-align:center;}
+  .et-q-month-name{font-size:10px; color:var(--sub); text-transform:uppercase;}
+  .et-q-month-amt{
+    width:100%; background:transparent; border:none; color:var(--text); font-size:13px; font-weight:700;
+    text-align:center; outline:none; margin-top:2px; padding:2px 0;
+  }
+
+  .et-y-card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:12px;}
+  .et-y-top{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:2px;}
+  .et-y-year{font-weight:800; font-size:15px;}
+  .et-y-tag{font-size:11px; color:var(--sub);}
+
+  .et-edit-note{font-size:10.5px; color:var(--sub); text-align:center; margin:2px 0 10px;}
+
+  .sv-total{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; margin:4px 0 18px; text-align:center;}
+  .sv-total-label{font-size:11px; color:var(--sub); text-transform:uppercase; letter-spacing:.06em;}
+  .sv-total-amt{font-size:34px; font-weight:800; margin:4px 0 2px;}
+  .sv-total-sub{font-size:12px; color:var(--sub);}
+  .sv-badge{display:inline-block; margin-top:8px; padding:4px 12px; border-radius:20px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em;}
+  .sv-badge.met{background:rgba(62,207,142,.15); color:var(--good);}
+  .sv-badge.not{background:rgba(255,92,108,.15); color:var(--bad);}
+  .sv-status-row{display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);}
+  .sv-delta{font-size:12px; font-weight:700;}
+  .sv-delta.pos{color:var(--good);}
+  .sv-delta.neg{color:var(--bad);}
+</style>
+</head>
+<body>
+
+<div id="et-root">
+  <div id="et-loading">Loading your tracker…</div>
+
+  <div id="et-app" class="et-hidden">
+    <div class="et-topbar">
+      <div class="et-dot" data-i="0"></div>
+      <div class="et-dot" data-i="1"></div>
+      <div class="et-dot" data-i="2"></div>
+      <div class="et-dot" data-i="3"></div>
+      <div class="et-dot" data-i="4"></div>
+    </div>
+
+    <div class="et-carousel-wrap">
+      <div class="et-carousel" id="et-carousel">
+
+        <!-- PANEL 0: SETTINGS -->
+        <div class="et-panel">
+          <div class="et-card">
+            <div class="et-label">Monthly Income</div>
+            <div class="et-input-prefix">
+              <span>$</span>
+              <input class="et-input" id="et-income" type="number" inputmode="decimal" placeholder="3000">
+            </div>
+            <div class="et-hint">What you bring in each month, before you split it up.</div>
+          </div>
+          <div class="et-card">
+            <div class="et-label">Monthly Savings Target</div>
+            <div class="et-input-prefix">
+              <span>$</span>
+              <input class="et-input" id="et-savings-target" type="number" inputmode="decimal" placeholder="2200">
+            </div>
+            <div class="et-hint">The chunk of income you want to set aside — tracked on the Savings tab, separate from your budget.</div>
+          </div>
+          <div class="et-card">
+            <div class="et-label">Monthly Budget</div>
+            <div class="et-input-prefix">
+              <span>$</span>
+              <input class="et-input" id="et-monthly" type="number" inputmode="decimal" placeholder="800">
+            </div>
+            <div class="et-hint">The total you want to spend this month.</div>
+          </div>
+          <div class="et-card">
+            <div class="et-label">Daily Cap</div>
+            <div class="et-input-prefix">
+              <span>$</span>
+              <input class="et-input" id="et-daily-cap" type="number" inputmode="decimal" placeholder="28">
+            </div>
+            <div class="et-hint">Your target not to exceed per day.</div>
+          </div>
+          <button class="et-btn" id="et-save-settings">Save</button>
+          <div class="et-hint" style="text-align:center; margin-top:14px;">Changes apply from this month forward — past months keep whatever was set at the time.</div>
+        </div>
+
+        <!-- PANEL 1: DASHBOARD -->
+        <div class="et-panel">
+          <div class="et-center">
+            <div class="et-balance-label">Remaining This Month</div>
+            <div class="et-balance" id="et-remaining">$0</div>
+            <div class="et-balance-sub" id="et-remaining-sub">of $0 budget</div>
+
+            <div class="et-bar-track"><div class="et-bar-fill" id="et-bar"></div></div>
+            <div class="et-bar-labels">
+              <span id="et-spent-label">Spent $0</span>
+              <span id="et-budget-label">$0</span>
+            </div>
+          </div>
+
+          <div class="et-card">
+            <div class="et-label" style="margin-bottom:8px;">Monthly Split</div>
+            <div class="et-mini-row" style="grid-template-columns:1fr 1fr 1fr;">
+              <div class="et-mini"><div class="et-mini-label">Income</div><div class="et-stat-num" id="et-split-income" style="font-size:14px;">$0</div></div>
+              <div class="et-mini"><div class="et-mini-label">Budget</div><div class="et-stat-num" id="et-split-budget" style="font-size:14px;">$0</div></div>
+              <div class="et-mini"><div class="et-mini-label">Savings Tgt</div><div class="et-stat-num" id="et-split-savings" style="font-size:14px;">$0</div></div>
+            </div>
+            <div class="et-hint" id="et-split-note" style="text-align:center; margin-top:8px;"></div>
+          </div>
+
+          <div class="et-stat-grid">
+            <div class="et-stat">
+              <div class="et-stat-num" id="et-today-spent">$0</div>
+              <div class="et-stat-label">Today</div>
+            </div>
+            <div class="et-stat">
+              <div class="et-stat-num" id="et-today-left">$0</div>
+              <div class="et-stat-label">Cap Left</div>
+            </div>
+            <div class="et-stat">
+              <div class="et-stat-num" id="et-adjusted-cap">$0</div>
+              <div class="et-stat-label">Adj. Daily Cap</div>
+            </div>
+            <div class="et-stat">
+              <div class="et-stat-num" id="et-days-left">0</div>
+              <div class="et-stat-label">Days Left</div>
+            </div>
+            <div class="et-stat">
+              <div class="et-stat-num" id="et-saved">$0</div>
+              <div class="et-stat-label" id="et-saved-label">Saved</div>
+            </div>
+          </div>
+
+          <div class="et-hint" style="text-align:center; margin-top:18px;">← Targets &nbsp;|&nbsp; Add expense → &nbsp;|&nbsp; History ⇥</div>
+        </div>
+
+
+        <!-- PANEL 2: DAILY ENTRY -->
+        <div class="et-panel">
+          <div class="et-date-nav">
+            <button id="et-date-prev">‹</button>
+            <div class="et-date-title" id="et-date-title">Sep 3</div>
+            <button id="et-date-next">›</button>
+          </div>
+
+          <div class="et-card">
+            <div class="et-label">Amount Spent</div>
+            <div class="et-input-prefix">
+              <span>$</span>
+              <input class="et-input" id="et-amount" type="number" inputmode="decimal" placeholder="10">
+            </div>
+            <button class="et-btn" id="et-add-entry">Add Expense</button>
+          </div>
+
+          <div class="et-label">Logged That Day</div>
+          <div class="et-log" id="et-log"></div>
+        </div>
+
+        <!-- PANEL 3: QUARTERLY / YEARLY HISTORY -->
+        <div class="et-panel">
+          <div class="et-label" id="et-history-year-label">2026 — Quarters</div>
+          <div class="et-edit-note">Tap any number to edit it — Spent, Target, Saved and each month are all yours to set.</div>
+          <div id="et-quarters"></div>
+
+          <div class="et-label" style="margin-top:6px;">Yearly Summary</div>
+          <div id="et-years"></div>
+          <div class="et-hint">Tracking starts at 2026 — nothing from before is stored or shown.</div>
+        </div>
+
+        <!-- PANEL 4: SAVINGS TRACKER -->
+        <div class="et-panel">
+          <div class="et-label" style="text-align:center; margin-bottom:0;">Savings Tracker</div>
+          <div class="et-hint" style="text-align:center;">Set a target, log what you actually saved. Nothing here is calculated from your expenses.</div>
+
+          <div class="sv-total">
+            <div class="sv-total-label" id="sv-year-label">2026 Total Saved</div>
+            <div class="sv-total-amt" id="sv-year-amt">$0</div>
+            <div class="sv-total-sub" id="sv-year-sub">of $0 target</div>
+            <div class="sv-badge" id="sv-year-badge">—</div>
+          </div>
+
+          <div class="et-label" id="sv-quarters-label">Quarters</div>
+          <div id="sv-quarters"></div>
+
+          <div class="et-label">Yearly Summary</div>
+          <div id="sv-years"></div>
+
+          <div class="et-hint">Tracking starts at 2026 — nothing from before is stored or shown.</div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="et-nav-hint">
+      <span>Targets</span>
+      <span>Dashboard</span>
+      <span>Add</span>
+      <span>History</span>
+      <span>Savings</span>
+    </div>
+  </div>
+
+  <div class="et-toast" id="et-toast"></div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'expense-tracker-v1';
+  const root = document.getElementById('et-root');
+  const loadingEl = document.getElementById('et-loading');
+  const appEl = document.getElementById('et-app');
+  const carousel = document.getElementById('et-carousel');
+  const dots = root.querySelectorAll('.et-dot');
+  const toastEl = document.getElementById('et-toast');
+
+  const PANEL_COUNT = 5;
+  const EARLIEST_YEAR = 2026; // nothing before this year is tracked or shown
+
+  let state = {
+    settings: { monthlyIncome: 0, monthlySavingsTarget: 0, monthlyBudget: 800, dailyCap: 28 },
+    entries: [],   // {id, date:'YYYY-MM-DD', amount}
+    overrides: { month:{}, quarter:{}, year:{} }, // manual edits for expense history figures
+    savingsOv: { quarter: {}, year: {} }, // fully manual savings targets/actuals, separate from expenses
+    settingsLog: [] // [{month:'YYYY-MM', monthlyIncome, monthlySavingsTarget, monthlyBudget, dailyCap}, ...]
+                     // one snapshot per month you hit Save — a change only applies from that month forward,
+                     // so earlier months keep whatever was in effect at the time.
+  };
+
+  let currentPanel = 1; // start on dashboard
+  let viewDate = new Date();
+
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+  function toISO(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function fmtMoney(n){
+    const sign = n < 0 ? '-' : '';
+    return sign + '$' + Math.abs(n).toLocaleString(undefined,{maximumFractionDigits:2});
+  }
+  function monthKey(iso){ return iso.slice(0,7); }
+  function yearOf(iso){ return Number(iso.slice(0,4)); }
+  function monthOf(iso){ return Number(iso.slice(5,7)); }
+  function fmtDateTitle(d){
+    const today = new Date();
+    const isToday = toISO(d) === toISO(today);
+    const label = d.toLocaleDateString(undefined,{month:'short', day:'numeric'});
+    return isToday ? label + ' (Today)' : label;
+  }
+
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    setTimeout(()=>toastEl.classList.remove('show'), 1400);
+  }
+
+  function purgeOldYears(){
+    const cutoff = EARLIEST_YEAR;
+    const beforeE = state.entries.length;
+    state.entries = state.entries.filter(e => yearOf(e.date) >= cutoff);
+    // also drop overrides for years/quarters/months before the earliest tracked year
+    Object.keys(state.overrides.month).forEach(k=>{ if(Number(k.slice(0,4)) < cutoff) delete state.overrides.month[k]; });
+    Object.keys(state.overrides.quarter).forEach(k=>{ if(Number(k.slice(0,4)) < cutoff) delete state.overrides.quarter[k]; });
+    Object.keys(state.overrides.year).forEach(k=>{ if(Number(k) < cutoff) delete state.overrides.year[k]; });
+    Object.keys(state.savingsOv.quarter).forEach(k=>{ if(Number(k.slice(0,4)) < cutoff) delete state.savingsOv.quarter[k]; });
+    Object.keys(state.savingsOv.year).forEach(k=>{ if(Number(k) < cutoff) delete state.savingsOv.year[k]; });
+    return state.entries.length !== beforeE;
+  }
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(parsed.settings) state.settings = Object.assign({monthlyIncome:0, monthlySavingsTarget:0, monthlyBudget:800, dailyCap:28}, parsed.settings);
+        if(parsed.entries) state.entries = parsed.entries;
+        if(parsed.overrides) state.overrides = Object.assign({month:{},quarter:{},year:{}}, parsed.overrides);
+        if(parsed.savingsOv) state.savingsOv = Object.assign({quarter:{},year:{}}, parsed.savingsOv);
+        if(Array.isArray(parsed.settingsLog)) state.settingsLog = parsed.settingsLog;
+      }
+    }catch(e){
+      // no existing data yet, use defaults
+    }
+    // Bootstrap the settings history if none exists yet, so history before your first
+    // explicit edit still has something sensible to fall back on.
+    if(state.settingsLog.length === 0){
+      state.settingsLog.push({
+        month: EARLIEST_YEAR + '-01',
+        monthlyIncome: state.settings.monthlyIncome || 0,
+        monthlySavingsTarget: state.settings.monthlySavingsTarget || 0,
+        monthlyBudget: state.settings.monthlyBudget || 0,
+        dailyCap: state.settings.dailyCap || 0
+      });
+    }
+    const purged = purgeOldYears();
+    loadingEl.classList.add('et-hidden');
+    appEl.classList.remove('et-hidden');
+    document.getElementById('et-income').value = state.settings.monthlyIncome || '';
+    document.getElementById('et-savings-target').value = state.settings.monthlySavingsTarget || '';
+    document.getElementById('et-monthly').value = state.settings.monthlyBudget;
+    document.getElementById('et-daily-cap').value = state.settings.dailyCap;
+    render();
+    goTo(1, false);
+    if(purged) save();
+  }
+
+  function save(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }catch(e){
+      showToast('Could not save — try again');
+    }
+  }
+
+  function monthlySpent(){
+    const mk = monthKey(toISO(new Date()));
+    return state.entries.filter(e=>monthKey(e.date)===mk).reduce((s,e)=>s+e.amount,0);
+  }
+  function daySpent(iso){
+    return state.entries.filter(e=>e.date===iso).reduce((s,e)=>s+e.amount,0);
+  }
+  function daysLeftInMonth(){
+    const now = new Date();
+    const lastDay = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+    return lastDay - now.getDate() + 1;
+  }
+  function computedMonthSpent(year, month){
+    return state.entries.filter(e=>yearOf(e.date)===year && monthOf(e.date)===month)
+      .reduce((s,e)=>s+e.amount,0);
+  }
+
+  // ----- settings history (so a change only applies from the month it was made, forward) -----
+  function findEffectiveSettings(monthStr){
+    let match = null;
+    for(const entry of state.settingsLog){ // kept sorted ascending by month
+      if(entry.month <= monthStr) match = entry; else break;
+    }
+    if(match) return match;
+    if(state.settingsLog.length > 0) return state.settingsLog[0];
+    return { monthlyIncome:0, monthlySavingsTarget:0, monthlyBudget:800, dailyCap:28 };
+  }
+  function effectiveBudgetFor(y,m){ return Number(findEffectiveSettings(monthKeyOf(y,m)).monthlyBudget)||0; }
+  function effectiveSavingsTargetFor(y,m){ return Number(findEffectiveSettings(monthKeyOf(y,m)).monthlySavingsTarget)||0; }
+  function upsertSettingsLog(entry){
+    const idx = state.settingsLog.findIndex(e=>e.month===entry.month);
+    if(idx >= 0) state.settingsLog[idx] = entry;
+    else {
+      state.settingsLog.push(entry);
+      state.settingsLog.sort((a,b)=> a.month < b.month ? -1 : (a.month > b.month ? 1 : 0));
+    }
+  }
+
+  // ----- override-aware getters -----
+  function monthKeyOf(y,m){ return y+'-'+pad(m); }
+  function quarterKeyOf(y,qi){ return y+'-Q'+(qi+1); }
+
+  function getMonthSpent(y,m){
+    const k = monthKeyOf(y,m);
+    const ov = state.overrides.month[k];
+    return (ov !== undefined && ov !== null && ov !== '') ? Number(ov) : computedMonthSpent(y,m);
+  }
+  function setMonthSpent(y,m,val){
+    state.overrides.month[monthKeyOf(y,m)] = val;
+  }
+  function getQuarterField(y, qi, field, defaultVal){
+    const k = quarterKeyOf(y,qi);
+    const ov = state.overrides.quarter[k];
+    if(ov && ov[field] !== undefined && ov[field] !== null && ov[field] !== '') return Number(ov[field]);
+    return defaultVal;
+  }
+  function setQuarterField(y, qi, field, val){
+    const k = quarterKeyOf(y,qi);
+    if(!state.overrides.quarter[k]) state.overrides.quarter[k] = {};
+    state.overrides.quarter[k][field] = val;
+  }
+  function getYearField(y, field, defaultVal){
+    const ov = state.overrides.year[y];
+    if(ov && ov[field] !== undefined && ov[field] !== null && ov[field] !== '') return Number(ov[field]);
+    return defaultVal;
+  }
+  function setYearField(y, field, val){
+    if(!state.overrides.year[y]) state.overrides.year[y] = {};
+    state.overrides.year[y][field] = val;
+  }
+
+  // ----- savings tracker (fully manual, separate from expenses) -----
+  // Quarter target defaults from the Monthly Savings Target setting (x3); saved defaults to 0.
+  // Editing any field locks in that value going forward, same pattern as expense history.
+  function getSvQuarterField(y, qi, field, defaultVal){
+    const k = quarterKeyOf(y, qi);
+    const ov = state.savingsOv.quarter[k];
+    if(ov && ov[field] !== undefined && ov[field] !== null && ov[field] !== '') return Number(ov[field]);
+    return defaultVal;
+  }
+  function setSvQuarterField(y, qi, field, val){
+    const k = quarterKeyOf(y, qi);
+    if(!state.savingsOv.quarter[k]) state.savingsOv.quarter[k] = {};
+    state.savingsOv.quarter[k][field] = val;
+  }
+  function getSvYearField(y, field, defaultVal){
+    const ov = state.savingsOv.year[y];
+    if(ov && ov[field] !== undefined && ov[field] !== null && ov[field] !== '') return Number(ov[field]);
+    return defaultVal;
+  }
+  function setSvYearField(y, field, val){
+    if(!state.savingsOv.year[y]) state.savingsOv.year[y] = {};
+    state.savingsOv.year[y][field] = val;
+  }
+  function svQuarterTargetDefaultFor(y, qi){
+    return QUARTERS[qi].months.reduce((s,m)=>s+effectiveSavingsTargetFor(y,m), 0);
+  }
+  function svYearAutoTarget(y){
+    let s = 0;
+    for(let qi=0; qi<4; qi++) s += getSvQuarterField(y, qi, 'target', svQuarterTargetDefaultFor(y, qi));
+    return s;
+  }
+  function svYearAutoSaved(y){
+    let s = 0;
+    for(let qi=0; qi<4; qi++) s += getSvQuarterField(y, qi, 'saved', 0);
+    return s;
+  }
+
+  const MONTH_ABBR = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const QUARTERS = [
+    {name:'Q1', months:[1,2,3], range:'Jan – Mar'},
+    {name:'Q2', months:[4,5,6], range:'Apr – Jun'},
+    {name:'Q3', months:[7,8,9], range:'Jul – Sep'},
+    {name:'Q4', months:[10,11,12], range:'Oct – Dec'}
+  ];
+
+  function render(){
+    const budget = Number(state.settings.monthlyBudget)||0;
+    const cap = Number(state.settings.dailyCap)||0;
+    const spent = monthlySpent();
+    const remaining = budget - spent;
+    const pct = budget > 0 ? Math.min(100, (spent/budget)*100) : 0;
+
+    document.getElementById('et-remaining').textContent = fmtMoney(remaining);
+    document.getElementById('et-remaining').style.color = remaining < 0 ? 'var(--bad)' : (pct > 85 ? 'var(--warn)' : 'var(--good)');
+    document.getElementById('et-remaining-sub').textContent = 'of ' + fmtMoney(budget) + ' budget';
+    document.getElementById('et-spent-label').textContent = 'Spent ' + fmtMoney(spent);
+    document.getElementById('et-budget-label').textContent = fmtMoney(budget);
+    const bar = document.getElementById('et-bar');
+    bar.style.width = pct + '%';
+    bar.style.background = remaining < 0 ? 'var(--bad)' : (pct > 85 ? 'var(--warn)' : 'var(--good)');
+
+    const todaySpentVal = daySpent(toISO(new Date()));
+    document.getElementById('et-today-spent').textContent = fmtMoney(todaySpentVal);
+    const capLeft = cap - todaySpentVal;
+    const capLeftEl = document.getElementById('et-today-left');
+    capLeftEl.textContent = fmtMoney(capLeft);
+    capLeftEl.style.color = capLeft < 0 ? 'var(--bad)' : 'var(--text)';
+    const daysLeft = daysLeftInMonth();
+    document.getElementById('et-days-left').textContent = daysLeft;
+
+    // Adjusted daily cap: spreads whatever's left in the budget over the days left in the month.
+    // Overspend one day and this drops, so you know how much to pull back the next day to stay on track.
+    // Underspend and it rises, showing you have a bit more breathing room.
+    const adjustedCap = daysLeft > 0 ? (remaining / daysLeft) : remaining;
+    const adjCapEl = document.getElementById('et-adjusted-cap');
+    adjCapEl.textContent = fmtMoney(adjustedCap);
+    adjCapEl.style.color = adjustedCap < 0 ? 'var(--bad)' : (adjustedCap < cap ? 'var(--warn)' : 'var(--good)');
+
+    // Monthly Split: how income divides between the expense budget and the savings target.
+    const income = Number(state.settings.monthlyIncome)||0;
+    const savingsTarget = Number(state.settings.monthlySavingsTarget)||0;
+    document.getElementById('et-split-income').textContent = fmtMoney(income);
+    document.getElementById('et-split-budget').textContent = fmtMoney(budget);
+    document.getElementById('et-split-savings').textContent = fmtMoney(savingsTarget);
+    const unallocated = income - budget - savingsTarget;
+    const splitNote = document.getElementById('et-split-note');
+    if(income <= 0){
+      splitNote.textContent = 'Set your income to see what\'s left unallocated.';
+    } else if(unallocated > 0){
+      splitNote.textContent = fmtMoney(unallocated) + ' of your income is unallocated.';
+    } else if(unallocated < 0){
+      splitNote.textContent = 'Budget + savings target is ' + fmtMoney(Math.abs(unallocated)) + ' over your income.';
+    } else {
+      splitNote.textContent = 'Every dollar of income is allocated.';
+    }
+
+    const savedEl = document.getElementById('et-saved');
+    const savedLabelEl = document.getElementById('et-saved-label');
+    if(remaining >= 0){
+      savedEl.textContent = fmtMoney(remaining);
+      savedEl.style.color = 'var(--good)';
+      savedLabelEl.textContent = 'Saved So Far';
+    } else {
+      savedEl.textContent = fmtMoney(Math.abs(remaining));
+      savedEl.style.color = 'var(--bad)';
+      savedLabelEl.textContent = 'Over Budget';
+    }
+
+    // Entry panel
+    document.getElementById('et-date-title').textContent = fmtDateTitle(viewDate);
+    const iso = toISO(viewDate);
+    const dayEntries = state.entries.filter(e=>e.date===iso).sort((a,b)=>b.id-a.id);
+    const logEl = document.getElementById('et-log');
+    logEl.innerHTML = '';
+    if(dayEntries.length === 0){
+      logEl.innerHTML = '<div class="et-empty">No expenses logged for this day yet.</div>';
+    } else {
+      dayEntries.forEach(e=>{
+        const row = document.createElement('div');
+        row.className = 'et-log-item';
+        row.innerHTML = '<span class="et-log-amt">'+fmtMoney(e.amount)+'</span>' +
+          '<button class="et-log-del" data-id="'+e.id+'">Remove</button>';
+        logEl.appendChild(row);
+      });
+      logEl.querySelectorAll('.et-log-del').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const id = Number(btn.getAttribute('data-id'));
+          state.entries = state.entries.filter(e=>e.id!==id);
+          save();
+          render();
+        });
+      });
+    }
+
+    renderHistory();
+    renderSavings();
+  }
+
+  function renderSavings(){
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curQIdx = Math.floor(now.getMonth()/3);
+
+    document.getElementById('sv-year-label').textContent = curYear + ' Total Saved';
+    document.getElementById('sv-quarters-label').textContent = curYear + ' Quarters';
+
+    const yTarget = getSvYearField(curYear, 'target', svYearAutoTarget(curYear));
+    const ySaved = getSvYearField(curYear, 'saved', svYearAutoSaved(curYear));
+    const met = ySaved >= yTarget && yTarget > 0;
+    document.getElementById('sv-year-amt').textContent = fmtMoney(ySaved);
+    document.getElementById('sv-year-amt').style.color = ySaved >= yTarget ? 'var(--good)' : 'var(--text)';
+    document.getElementById('sv-year-sub').textContent = 'of ' + fmtMoney(yTarget) + ' target';
+    const badge = document.getElementById('sv-year-badge');
+    if(yTarget > 0){
+      badge.textContent = met ? '✓ Target Met' : 'Below Target';
+      badge.className = 'sv-badge ' + (met ? 'met' : 'not');
+    } else {
+      badge.textContent = 'No target set';
+      badge.className = 'sv-badge';
+    }
+
+    const qWrap = document.getElementById('sv-quarters');
+    qWrap.innerHTML = '';
+    QUARTERS.forEach((q, idx)=>{
+      const target = getSvQuarterField(curYear, idx, 'target', svQuarterTargetDefaultFor(curYear, idx));
+      const saved = getSvQuarterField(curYear, idx, 'saved', 0);
+      const delta = saved - target;
+      const hasTarget = target > 0;
+      const metQ = saved >= target && hasTarget;
+
+      const card = document.createElement('div');
+      card.className = 'et-q-card' + (idx===curQIdx ? ' active' : '');
+      card.innerHTML =
+        '<div class="et-q-top"><span class="et-q-name">'+q.name+' '+curYear+(idx===curQIdx?' • current':'')+'</span><span class="et-q-range">'+q.range+'</span></div>' +
+        '<div class="et-mini-row" style="grid-template-columns:1fr 1fr;">' +
+          '<div class="et-mini"><div class="et-mini-label">Target</div><input class="et-mini-input" type="number" inputmode="decimal" value="'+target+'" data-kind="svtarget" data-year="'+curYear+'" data-qidx="'+idx+'"></div>' +
+          '<div class="et-mini"><div class="et-mini-label">Saved</div><input class="et-mini-input" type="number" inputmode="decimal" value="'+saved+'" data-kind="svsaved" data-year="'+curYear+'" data-qidx="'+idx+'"></div>' +
+        '</div>' +
+        '<div class="sv-status-row">' +
+          '<span class="sv-badge '+(hasTarget ? (metQ?'met':'not') : '')+'">'+(hasTarget ? (metQ?'✓ Met':'Below') : 'No target')+'</span>' +
+          '<span class="sv-delta '+(delta>=0?'pos':'neg')+'">'+(delta>=0?'+':'-')+fmtMoney(Math.abs(delta))+'</span>' +
+        '</div>';
+      qWrap.appendChild(card);
+    });
+
+    const yWrap = document.getElementById('sv-years');
+    yWrap.innerHTML = '';
+    for(let y = curYear; y >= EARLIEST_YEAR; y--){
+      const target = getSvYearField(y, 'target', svYearAutoTarget(y));
+      const saved = getSvYearField(y, 'saved', svYearAutoSaved(y));
+      const delta = saved - target;
+      const hasTarget = target > 0;
+      const metY = saved >= target && hasTarget;
+
+      const card = document.createElement('div');
+      card.className = 'et-y-card';
+      card.innerHTML =
+        '<div class="et-y-top"><span class="et-y-year">'+y+'</span><span class="et-y-tag">'+(y===curYear?'so far':'full year')+'</span></div>' +
+        '<div class="et-mini-row" style="grid-template-columns:1fr 1fr;">' +
+          '<div class="et-mini"><div class="et-mini-label">Target</div><input class="et-mini-input" type="number" inputmode="decimal" value="'+target+'" data-kind="svytarget" data-year="'+y+'"></div>' +
+          '<div class="et-mini"><div class="et-mini-label">Saved</div><input class="et-mini-input" type="number" inputmode="decimal" value="'+saved+'" data-kind="svysaved" data-year="'+y+'"></div>' +
+        '</div>' +
+        '<div class="sv-status-row">' +
+          '<span class="sv-badge '+(hasTarget ? (metY?'met':'not') : '')+'">'+(hasTarget ? (metY?'✓ Met':'Below') : 'No target')+'</span>' +
+          '<span class="sv-delta '+(delta>=0?'pos':'neg')+'">'+(delta>=0?'+':'-')+fmtMoney(Math.abs(delta))+'</span>' +
+        '</div>';
+      yWrap.appendChild(card);
+    }
+  }
+
+  function handleSavingsChange(e){
+    const el = e.target;
+    if(!el.matches('input[data-kind]')) return;
+    const kind = el.getAttribute('data-kind');
+    const raw = el.value;
+    const val = raw === '' ? 0 : Number(raw);
+    if(isNaN(val)) return;
+    const y = el.getAttribute('data-year');
+
+    if(kind === 'svtarget' || kind === 'svsaved'){
+      const qi = Number(el.getAttribute('data-qidx'));
+      setSvQuarterField(y, qi, kind === 'svtarget' ? 'target' : 'saved', val);
+    } else if(kind === 'svytarget'){
+      setSvYearField(y, 'target', val);
+    } else if(kind === 'svysaved'){
+      setSvYearField(y, 'saved', val);
+    } else {
+      return; // not a savings field — let handleHistoryChange handle it
+    }
+    save();
+    renderSavings();
+  }
+  document.getElementById('sv-quarters').addEventListener('change', handleSavingsChange);
+  document.getElementById('sv-years').addEventListener('change', handleSavingsChange);
+
+  function renderHistory(){
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth()+1;
+    const curQuarterIdx = Math.floor((curMonth-1)/3);
+
+    document.getElementById('et-history-year-label').textContent = curYear + ' — Quarters';
+
+    const qWrap = document.getElementById('et-quarters');
+    qWrap.innerHTML = '';
+    QUARTERS.forEach((q, idx)=>{
+      let computedQSpent = 0;
+      const monthCells = q.months.map(m=>{
+        const ms = getMonthSpent(curYear, m);
+        computedQSpent += ms;
+        return '<div class="et-q-month"><div class="et-q-month-name">'+MONTH_ABBR[m]+'</div>' +
+          '<input class="et-q-month-amt" type="number" inputmode="decimal" value="'+ms+'" ' +
+          'data-kind="month" data-year="'+curYear+'" data-month="'+m+'"></div>';
+      }).join('');
+
+      const qSpent = getQuarterField(curYear, idx, 'spent', computedQSpent);
+      const qTargetDefault = q.months.reduce((s,m)=>s+effectiveBudgetFor(curYear,m), 0);
+      const qTarget = getQuarterField(curYear, idx, 'target', qTargetDefault);
+      const qSaved = getQuarterField(curYear, idx, 'saved', qTarget - qSpent);
+      const savedCls = qSaved >= 0 ? 'saved-pos' : 'saved-neg';
+
+      const card = document.createElement('div');
+      card.className = 'et-q-card' + (idx===curQuarterIdx ? ' active' : '');
+      card.innerHTML =
+        '<div class="et-q-top"><span class="et-q-name">'+q.name+' '+curYear+(idx===curQuarterIdx?' • current':'')+'</span><span class="et-q-range">'+q.range+'</span></div>' +
+        '<div class="et-mini-row">' +
+          '<div class="et-mini"><div class="et-mini-label">Spent</div><input class="et-mini-input" type="number" inputmode="decimal" value="'+qSpent+'" data-kind="qfield" data-field="spent" data-year="'+curYear+'" data-qidx="'+idx+'"></div>' +
+          '<div class="et-mini"><div class="et-mini-label">Target</div><input class="et-mini-input" type="number" inputmode="decimal" value="'+qTarget+'" data-kind="qfield" data-field="target" data-year="'+curYear+'" data-qidx="'+idx+'"></div>' +
+          '<div class="et-mini"><div class="et-mini-label">Saved</div><input class="et-mini-input '+savedCls+'" type="number" inputmode="decimal" value="'+qSaved+'" data-kind="qfield" data-field="saved" data-year="'+curYear+'" data-qidx="'+idx+'"></div>' +
+        '</div>' +
+        '<div class="et-q-months">'+monthCells+'</div>';
+      qWrap.appendChild(card);
+    });
+
+    const yWrap = document.getElementById('et-years');
+    yWrap.innerHTML = '';
+    for(let y = curYear; y >= EARLIEST_YEAR; y--){
+      let computedYSpent = 0;
+      const monthsElapsed = (y === curYear) ? curMonth : 12;
+      let yTargetDefault = 0;
+      for(let m=1; m<=12; m++){ computedYSpent += getMonthSpent(y, m); }
+      for(let m=1; m<=monthsElapsed; m++){ yTargetDefault += effectiveBudgetFor(y, m); }
+
+      const ySpent = getYearField(y, 'spent', computedYSpent);
+      const yTarget = getYearField(y, 'target', yTargetDefault);
+      const ySaved = getYearField(y, 'saved', yTarget - ySpent);
+      const savedCls = ySaved >= 0 ? 'saved-pos' : 'saved-neg';
+
+      const card = document.createElement('div');
+      card.className = 'et-y-card';
+      card.innerHTML =
+        '<div class="et-y-top"><span class="et-y-year">'+y+'</span><span class="et-y-tag">'+(y===curYear?'so far':'full year')+'</span></div>' +
+        '<div class="et-mini-row">' +
+          '<div class="et-mini"><div class="et-mini-label">Spent</div><input class="et-mini-input" type="number" inputmode="decimal" value="'+ySpent+'" data-kind="yfield" data-field="spent" data-year="'+y+'"></div>' +
+          '<div class="et-mini"><div class="et-mini-label">Target</div><input class="et-mini-input" type="number" inputmode="decimal" value="'+yTarget+'" data-kind="yfield" data-field="target" data-year="'+y+'"></div>' +
+          '<div class="et-mini"><div class="et-mini-label">Saved</div><input class="et-mini-input '+savedCls+'" type="number" inputmode="decimal" value="'+ySaved+'" data-kind="yfield" data-field="saved" data-year="'+y+'"></div>' +
+        '</div>';
+      yWrap.appendChild(card);
+    }
+  }
+
+  // Delegated change handling for all history inputs
+  function handleHistoryChange(e){
+    const el = e.target;
+    if(!el.matches('input[data-kind]')) return;
+    const kind = el.getAttribute('data-kind');
+    const raw = el.value;
+    const val = raw === '' ? '' : Number(raw);
+    if(raw !== '' && isNaN(val)) return;
+
+    if(kind === 'month'){
+      const y = Number(el.getAttribute('data-year'));
+      const m = Number(el.getAttribute('data-month'));
+      setMonthSpent(y, m, val);
+    } else if(kind === 'qfield'){
+      const y = Number(el.getAttribute('data-year'));
+      const qi = Number(el.getAttribute('data-qidx'));
+      const field = el.getAttribute('data-field');
+      setQuarterField(y, qi, field, val);
+    } else if(kind === 'yfield'){
+      const y = Number(el.getAttribute('data-year'));
+      const field = el.getAttribute('data-field');
+      setYearField(y, field, val);
+    }
+    save();
+    renderHistory(Number(state.settings.monthlyBudget)||0);
+  }
+  document.getElementById('et-quarters').addEventListener('change', handleHistoryChange);
+  document.getElementById('et-years').addEventListener('change', handleHistoryChange);
+
+  function goTo(i, animate){
+    currentPanel = Math.max(0, Math.min(PANEL_COUNT-1, i));
+    carousel.style.transition = animate === false ? 'none' : '';
+    carousel.style.transform = 'translateX(' + (-currentPanel*(100/PANEL_COUNT)) + '%)';
+    dots.forEach((d,idx)=>d.classList.toggle('active', idx===currentPanel));
+    if(animate === false){
+      void carousel.offsetHeight;
+      carousel.style.transition = '';
+    }
+  }
+
+  // Swipe handling
+  let touchStartX = 0, touchStartY = 0, touching = false;
+  carousel.addEventListener('touchstart', (e)=>{
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touching = true;
+  }, {passive:true});
+  carousel.addEventListener('touchend', (e)=>{
+    if(!touching) return;
+    touching = false;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)){
+      if(dx < 0) goTo(currentPanel+1);
+      else goTo(currentPanel-1);
+    }
+  }, {passive:true});
+
+  let mouseDownX = null;
+  carousel.addEventListener('mousedown', (e)=>{
+    if(e.target.tagName === 'INPUT') { mouseDownX = null; return; }
+    mouseDownX = e.clientX;
+  });
+  carousel.addEventListener('mouseup', (e)=>{
+    if(mouseDownX===null) return;
+    const dx = e.clientX - mouseDownX;
+    mouseDownX = null;
+    if(Math.abs(dx) > 60){
+      if(dx < 0) goTo(currentPanel+1);
+      else goTo(currentPanel-1);
+    }
+  });
+
+  dots.forEach(d=>{
+    d.addEventListener('click', ()=>goTo(Number(d.getAttribute('data-i'))));
+  });
+
+  document.getElementById('et-save-settings').addEventListener('click', ()=>{
+    const inc = document.getElementById('et-income').value;
+    const svt = document.getElementById('et-savings-target').value;
+    const m = Number(document.getElementById('et-monthly').value);
+    const c = Number(document.getElementById('et-daily-cap').value);
+    const income = inc === '' ? 0 : Number(inc);
+    const savingsTarget = svt === '' ? 0 : Number(svt);
+    if(isNaN(m) || m < 0 || isNaN(c) || c < 0 || isNaN(income) || income < 0 || isNaN(savingsTarget) || savingsTarget < 0){
+      showToast('Enter valid numbers');
+      return;
+    }
+    const entry = { month: monthKeyOf(new Date().getFullYear(), new Date().getMonth()+1),
+      monthlyIncome: income, monthlySavingsTarget: savingsTarget, monthlyBudget: m, dailyCap: c };
+    upsertSettingsLog(entry);
+    state.settings = { monthlyIncome: income, monthlySavingsTarget: savingsTarget, monthlyBudget: m, dailyCap: c };
+    save();
+    render();
+    showToast('Saved — applies from this month forward');
+    goTo(1);
+  });
+
+  document.getElementById('et-date-prev').addEventListener('click', ()=>{
+    viewDate.setDate(viewDate.getDate()-1);
+    render();
+  });
+  document.getElementById('et-date-next').addEventListener('click', ()=>{
+    viewDate.setDate(viewDate.getDate()+1);
+    render();
+  });
+
+  document.getElementById('et-add-entry').addEventListener('click', ()=>{
+    const amtInput = document.getElementById('et-amount');
+    const amt = Number(amtInput.value);
+    if(isNaN(amt) || amt <= 0){
+      showToast('Enter an amount');
+      return;
+    }
+    state.entries.push({ id: Date.now(), date: toISO(viewDate), amount: amt });
+    amtInput.value = '';
+    save();
+    render();
+    showToast('Added ' + fmtMoney(amt));
+  });
+
+  load();
+})();
+</script>
+
+</body>
+</html>

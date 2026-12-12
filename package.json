@@ -1,0 +1,30 @@
+{
+  "name": "goji_wallet_app",
+  "version": "1.0.0",
+  "description": "RESTful backend API for Goji, a personal wallet and expense tracker.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "start": "node --env-file=.env src/server.js",
+    "dev": "node --watch --env-file=.env src/server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/baidya07/gojii_wallet.git"
+  },
+  "keywords": [],
+  "author": "Bibek Baidya",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/baidya07/gojii_wallet/issues"
+  },
+  "homepage": "https://github.com/baidya07/gojii_wallet#readme",
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^9.13.4"
+  }
+}

@@ -1,4 +1,5 @@
 import express from 'express';
+import expenseRoutes from './routes/expenseRoutes.js';
 
 const app = express();
 
@@ -13,5 +14,7 @@ app.get('/api/health', (req, res) => {
         timestamp: new Date().toISOString()
     });
 });
+
+app.use('/api/expenses', expenseRoutes);
 
 export default app;

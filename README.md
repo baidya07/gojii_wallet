@@ -1,4 +1,5 @@
 ## Project Structure
+```text
 goji-wallet-app/
 |-public/
 |   ├── index.html          # frontend sample website
@@ -21,7 +22,7 @@ goji-wallet-app/
 ├── .gitignore               # node_modules/ and .env
 ├── package.json
 └── README.md
-
+```
 
 ## API Test Log
 

@@ -1,3 +1,28 @@
+## Project Structure
+goji-wallet-app/
+|-public/
+|   ├── index.html          # frontend sample website
+├── src/
+│   ├── config/
+│   │   └── db.js            # connects to MongoDB
+│   ├── models/
+│   │   └── Item.js          # your Mongoose schema(s)
+│   ├── controllers/
+│   │   └── itemController.js
+│   ├── routes/
+│   │   └── itemRoutes.js
+│   ├── middleware/
+│   │   └── errorHandler.js  # 404 + error handler
+│   ├── app.js               # creates the Express app
+│   └── server.js            # connects DB, then app.listen()
+├── docs/
+│   └── screenshots/         # your API screenshots (committed)
+├── .env.example
+├── .gitignore               # node_modules/ and .env
+├── package.json
+└── README.md
+
+
 ## API Test Log
 
 ### 1. Create an Expense — `POST /api/expenses`

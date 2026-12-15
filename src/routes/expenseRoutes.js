@@ -6,6 +6,7 @@ import {
     updateExpense,
     deleteExpense
 } from '../controllers/expenseController.js';
+import { validateObjectId } from '../middleware/validateObjectID.js';
 
 const router = Router();
 
@@ -16,6 +17,7 @@ router.route('/')
 router.route('/:id')
     .get(getExpensebyID)
     .put(updateExpense)
-    .delete(deleteExpense);
+    .delete(deleteExpense)
+    .all(validateObjectId);
 
 export default router;

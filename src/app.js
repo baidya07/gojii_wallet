@@ -1,5 +1,6 @@
 import express from 'express';
 import expenseRoutes from './routes/expenseRoutes.js';
+import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
@@ -16,5 +17,8 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/expenses', expenseRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;
